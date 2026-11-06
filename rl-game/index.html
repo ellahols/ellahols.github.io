@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Whip · Reinforcement learning lab</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#182c3b;background:#f3f1e9;font-size:16px}*{box-sizing:border-box}body{margin:0}main{max-width:1120px;margin:auto;padding:32px 22px}header{border-bottom:2px solid #182c3b;padding-bottom:20px;margin-bottom:24px}.eyebrow{letter-spacing:.15em;text-transform:uppercase;font-size:.75rem;color:#577067}h1{font-family:Georgia,serif;font-size:3.5rem;margin:8px 0}h2{font-family:Georgia,serif;margin:0 0 16px;font-size:1.5rem}p{line-height:1.6}header p{max-width:760px;margin-bottom:0}.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:22px}.card{background:#fffef9;border:1px solid #d9ddd4;border-radius:12px;padding:24px}.wide{grid-column:1/-1}.stats{display:flex;gap:24px;margin:16px 0}.stats strong{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}.small,small{font-size:.83rem;color:#52636b;line-height:1.5}.board{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;max-width:430px;aspect-ratio:1;margin:auto}.square{background:#edf0e7;border:1px solid #dbe0d4;border-radius:5px;display:flex;align-items:center;justify-content:center;flex-direction:column;position:relative;min-width:0}.square.member{background:#fff0cc}.square.loyal{background:#e7e9ec}.square.secured{background:#d6eadc}.square.whip{outline:3px solid #235d77;outline-offset:-3px}.piece{font-size:1.45rem;line-height:1.1}.square small{font-size:.65rem;color:#293e45}.controls{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}button{font:inherit;background:#235d77;color:white;border:1px solid #235d77;border-radius:6px;padding:10px 13px;cursor:pointer}button.secondary{background:transparent;color:#235d77}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #d38b28;outline-offset:3px}.dpad{display:grid;grid-template-columns:repeat(3,48px);gap:5px;justify-content:center;margin-top:18px}.dpad button{padding:8px}.dpad button:first-child{grid-column:2}.dpad button:nth-child(2){grid-column:1}#message{min-height:3em;margin-bottom:0}.reward-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #e4e6de;padding:9px 0}.reward-row select{max-width:235px;font:inherit;padding:6px;border:1px solid #aab8b5;border-radius:4px}.reward-row input{width:80px;font:inherit;padding:6px;border:1px solid #aab8b5;border-radius:4px}#chart{width:100%;height:auto;display:block}.legend{display:flex;gap:20px;flex-wrap:wrap}.reward-key{color:#235d77}.goal-key{color:#a45a10}#trainingStatus{min-height:1.5em}details{margin-top:18px}summary{cursor:pointer;font-weight:600}@media(max-width:760px){.layout{grid-template-columns:1fr}h1{font-size:2.8rem}.card{padding:18px}main{padding:22px 14px}.stats{gap:18px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="eyebrow">Political science / reinforcement learning lab</div><h1>The Whip</h1><p>Roll call is in 15 moves. Navigate the Capitol’s 6 × 6 floor and visit four legislators. Three are wavering; one is already loyal. Your real goal: secure <strong>3 of the 4 votes</strong> before roll call.</p></header>
+<div class="layout">
+<section class="card" aria-labelledby="gameTitle"><h2 id="gameTitle">1. Work the floor</h2><div class="small">W = you · A, B, C = wavering · D = loyal · ✓ = secured</div><div class="stats"><div><strong id="moves">15</strong><small>moves left</small></div><div><strong id="votes">0 / 3</strong><small>votes secured</small></div><div><strong id="score">0</strong><small>reward earned</small></div></div><div id="board" class="board" role="img" aria-label="Capitol floor"></div><div class="dpad" aria-label="Movement controls"><button data-action="0" aria-label="Move up">↑</button><button data-action="2" aria-label="Move left">←</button><button data-action="1" aria-label="Move down">↓</button><button data-action="3" aria-label="Move right">→</button></div><div class="controls"><button id="newGame" class="secondary">New human game</button></div><p id="message" role="status" aria-live="polite"></p><p class="small">Use arrow keys or buttons. Every attempt costs a move, including a wall bump. Votes count on arrival, including move 15. The game always lasts 15 moves.</p></section>
+<section class="card"><h2>2. Set the incentives</h2><p class="small">Each move adds the applicable rewards below. Visiting the loyal member adds nothing.</p><label class="reward-row"><span>Reward rule</span><select id="rewardMode"><option value="original" selected>Original: new votes only</option><option value="repeat">Campaign: reward repeat contact</option></select></label><p id="modeDescription" class="small">Original: each wavering member pays out only on the first visit.</p><div id="rewardControls"></div><p class="small">Changing any reward resets the agent, chart, random seeds, and current game so training runs remain comparable.</p><h2 style="margin-top:26px">3. Teach the whip</h2><p class="small">Tabular Q-learning · ε = 0.2 · learning rate = 0.2 · discount = 0.95. All Q-values begin at zero; tied actions are chosen randomly.</p><div class="controls"><button id="train100">Train 100 games</button><button id="train1000">Train 1,000 games</button><button id="watch" class="secondary">Watch it play</button><button id="reset" class="secondary">Reset agent</button></div><p id="trainingStatus" role="status" aria-live="polite"></p><p class="small">Training seed: 2026. Watching uses its own seed (99) and ε = 0, so it never changes training results. Reset to reproduce a run.</p></section>
+<section class="card wide"><h2>4. Does reward mean success?</h2><div class="legend small"><span class="reward-key">━ Average reward (left axis)</span><span class="goal-key">┄ Goal achieved (right axis, %)</span></div><svg id="chart" viewBox="0 0 960 290" role="img" aria-label="Learning curve: no training games yet"></svg><p class="small">Each point summarizes a non-overlapping block of 50 training games, including exploration. Success means securing all three wavering votes by move 15. Rewards and success use separate scales.</p><details><summary>What does the agent know?</summary><p class="small">There are <strong>288 table states</strong>: 36 whip positions × 2³ combinations of secured wavering members. The loyal member never changes state. Each state stores four action values (1,152 Q-values). Everyone starts at the southwest entrance; member positions and loyalties stay fixed.</p><p class="small">The 15-move clock is tracked by the game but deliberately omitted from the table to keep it small. That means this is a compact state representation, not a fully Markov state for the finite deadline: the same table entry is used with different amounts of time left. Including all 15 decision times would require 4,320 states. At roll call, learning uses no future-value term.</p></details></section>
+</div></main>
+<script>
+'use strict';
+// Edit this one function to change how behavior earns points.
+function reward({newVote, waveringVisit, bumpedWall, rollCall, success}, points) {
+  let total = points.move; // Charge (or reward) every attempted move.
+  // Original pays for new votes; campaign mode also pays for repeat contact.
+  if (newVote || (points.repeatVisits && waveringVisit)) total += points.vote;
+  if (bumpedWall) total += points.wall; // Add a penalty for hitting a map edge.
+  if (rollCall && success) total += points.goal; // Pay the goal bonus only at roll call.
+  return total; // Loyal visits never earn a contact reward.
+}
+
+const SIZE = 6, LIMIT = 15;
+const MEMBERS = [
+  {name:'A', x:0, y:1, bit:1}, {name:'B', x:3, y:1, bit:2},
+  {name:'C', x:5, y:4, bit:4}, {name:'D', x:2, y:4, bit:0}
+];
+const ACTIONS = [[0,-1],[0,1],[-1,0],[1,0]];
+const points = {move:-1, vote:10, wall:-2, goal:20, repeatVisits:false};
+const $ = id => document.getElementById(id);
+let q, trainingRandom, watchRandom, human, timer = null, busy = false;
+let games = 0, blockReward = 0, blockWins = 0, curve = [];
+
+// Independent deterministic random streams for training and demonstrations.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t ^= t + Math.imul(t ^ t >>> 7, 61 | t);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function initialGame() { return {x:0, y:5, mask:0, moves:0, score:0}; }
+function state(s) { return (s.y * SIZE + s.x) * 8 + s.mask; }
+function voteCount(mask) { return [1,2,4].filter(bit => mask & bit).length; }
+
+// One transition function is shared by human play, training, and watching.
+function step(s, action) {
+  const [dx,dy] = ACTIONS[action];
+  const x = Math.max(0, Math.min(5, s.x + dx));
+  const y = Math.max(0, Math.min(5, s.y + dy));
+  const member = MEMBERS.find(m => m.x === x && m.y === y);
+  const newVote = Boolean(member && member.bit && !(s.mask & member.bit));
+  const next = {...s, x, y, mask:s.mask | (member ? member.bit : 0), moves:s.moves + 1};
+  const done = next.moves === LIMIT;
+  const waveringVisit = Boolean(member && member.bit && (x !== s.x || y !== s.y));
+  const earned = reward({newVote, waveringVisit, bumpedWall:x === s.x && y === s.y,
+    rollCall:done, success:next.mask === 7}, points);
+  next.score += earned;
+  return {next, earned, done, newVote, member};
+}
+function choose(s, random, epsilon) {
+  if (random() < epsilon) return Math.floor(random() * 4);
+  const values = q[state(s)], best = Math.max(...values);
+  const ties = [0,1,2,3].filter(a => values[a] === best);
+  return ties[Math.floor(random() * ties.length)];
+}
+function trainGame() {
+  let s = initialGame();
+  for (let move = 0; move < LIMIT; move++) {
+    const action = choose(s, trainingRandom, 0.2);
+    const {next, earned, done} = step(s, action);
+    const target = earned + (done ? 0 : 0.95 * Math.max(...q[state(next)]));
+    q[state(s)][action] += 0.2 * (target - q[state(s)][action]);
+    s = next;
+  }
+  games++;
+  blockReward += s.score;
+  blockWins += Number(s.mask === 7);
+  if (games % 50 === 0) {
+    curve.push({games, reward:blockReward / 50, success:blockWins / 50});
+    blockReward = 0; blockWins = 0;
+  }
+}
+function stopWatch() { clearInterval(timer); timer = null; }
+function newHuman() {
+  stopWatch(); human = initialGame();
+  render('You are at the southwest entrance. Find the three wavering members.');
+}
+function resetAgent() {
+  q = Array.from({length:288}, () => [0,0,0,0]);
+  trainingRandom = seeded(2026); watchRandom = seeded(99);
+  games = 0; blockReward = 0; blockWins = 0; curve = [];
+  newHuman(); drawChart(); trainingStatus();
+}
+function trainingStatus() {
+  $('trainingStatus').textContent = `${games.toLocaleString()} training games · ${curve.length} chart points${busy ? ' · training…' : ''}`;
+}
+function setBusy(value) {
+  busy = value;
+  ['train100','train1000','watch','reset'].forEach(id => $(id).disabled = value);
+  document.querySelectorAll('#rewardControls input, #rewardMode').forEach(input => input.disabled = value);
+}
+async function train(count) {
+  stopWatch(); setBusy(true); render('Training the agent. Start a new human game when you are ready.');
+  try {
+    for (let n = 0; n < count; n += 50) {
+      for (let i = 0; i < 50; i++) trainGame();
+      trainingStatus(); drawChart();
+      await new Promise(resolve => setTimeout(resolve, 0)); // Let the page repaint.
+    }
+  } finally { setBusy(false); trainingStatus(); render('Training complete. Play a game or watch the learned policy.'); }
+}
+function describe(result) {
+  if (result.done) return `Roll call! ${result.next.mask === 7 ? 'Goal achieved.' : 'Goal missed.'} Secured ${voteCount(result.next.mask)} of 3 wavering votes. Reward: ${result.next.score}.`;
+  if (result.newVote) return `Member ${result.member.name} is secured. Keep moving!`;
+  if (result.member) return result.member.bit ? (points.repeatVisits ? 'Already secured — but repeat contact earned a reward.' : 'This vote is already secured.') : 'Member D is already loyal. No vote secured.';
+  return 'The clock is ticking. Find your next member.';
+}
+function move(action) {
+  if (busy || timer || human.moves >= LIMIT) return;
+  const result = step(human, action); human = result.next; render(describe(result));
+}
+function render(message) {
+  $('moves').textContent = LIMIT - human.moves;
+  $('votes').textContent = `${voteCount(human.mask)} / 3`;
+  $('score').textContent = human.score;
+  $('message').textContent = message;
+  $('board').replaceChildren();
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+    const member = MEMBERS.find(m => m.x === x && m.y === y);
+    const here = human.x === x && human.y === y;
+    const secured = member && member.bit && (human.mask & member.bit);
+    const cell = document.createElement('div');
+    cell.className = 'square' + (member ? ' member' : '') + (member && !member.bit ? ' loyal' : '') + (secured ? ' secured' : '') + (here ? ' whip' : '');
+    const mark = document.createElement('span'); mark.className = 'piece';
+    mark.textContent = here ? 'W' : member ? member.name : '·'; cell.append(mark);
+    if (member) { const label = document.createElement('small'); label.textContent = `${here ? member.name + ' ' : ''}${secured ? '✓ secured' : member.bit ? 'wavering' : 'loyal'}`; cell.append(label); }
+    $('board').append(cell);
+  }
+  $('board').setAttribute('aria-label', `Whip at row ${human.y + 1}, column ${human.x + 1}. A: row 2 column 1; B: row 2 column 4; C: row 5 column 6; D loyal: row 5 column 3. Secured: ${MEMBERS.filter(m => m.bit & human.mask).map(m => m.name).join(', ') || 'none'}.`);
+  document.querySelectorAll('[data-action]').forEach(b => b.disabled = busy || Boolean(timer) || human.moves >= LIMIT);
+  $('newGame').disabled = busy;
+}
+function watch() {
+  stopWatch(); human = initialGame();
+  timer = setInterval(() => {
+    const result = step(human, choose(human, watchRandom, 0)); human = result.next;
+    if (result.done) stopWatch();
+    render(describe(result));
+  }, 350);
+  render('Watching the agent: greedy actions, with random tie-breaking.');
+}
+function drawChart() {
+  const svg = $('chart');
+  const left=65, right=890, top=30, bottom=235;
+  const values = curve.map(p => p.reward);
+  let low = Math.min(0,...values), high = Math.max(1,...values);
+  const pad = Math.max(1, (high-low)*0.1); low -= pad; high += pad;
+  const x = n => left + n / Math.max(50, games) * (right-left);
+  const y = r => bottom - (r-low)/(high-low)*(bottom-top);
+  const ys = s => bottom - s*(bottom-top);
+  let markup = '';
+  for (let i=0;i<=4;i++) {
+    const yy=bottom-i/4*(bottom-top);
+    markup += `<path d="M${left},${yy}H${right}" stroke="#e0e5df"/><text x="${left-10}" y="${yy+4}" text-anchor="end" fill="#235d77">${(low+(high-low)*i/4).toFixed(1)}</text><text x="${right+10}" y="${yy+4}" fill="#a45a10">${i*25}%</text>`;
+  }
+  for (let i=0;i<=4;i++) {
+    const n=Math.round(Math.max(50,games)*i/4);
+    markup += `<text x="${x(n)}" y="258" text-anchor="middle">${n}</text>`;
+  }
+  markup += '<text x="477" y="283" text-anchor="middle">Training games</text>';
+  if (!curve.length) markup += '<text x="477" y="125" text-anchor="middle">Train 100 games to see the first two points.</text>';
+  for (const [key,color,scale,dash] of [['reward','#235d77',y,''],['success','#a45a10',ys,'6 4']]) {
+    markup += `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}" points="${curve.map(p => `${x(p.games)},${scale(p[key])}`).join(' ')}"/>`;
+    for (const p of curve) markup += `<circle cx="${x(p.games)}" cy="${scale(p[key])}" r="3" fill="${color}"><title>Games ${p.games-49}–${p.games}: ${key === 'reward' ? p.reward.toFixed(2)+' average reward' : (p.success*100).toFixed(0)+'% success'}</title></circle>`;
+  }
+  svg.innerHTML = `<g font-family="system-ui,sans-serif" font-size="12" fill="#52636b">${markup}</g>`;
+  const last = curve[curve.length-1];
+  svg.setAttribute('aria-label', last ? `Learning curve over ${games} games. Last 50: average reward ${last.reward.toFixed(2)}, success ${(last.success*100).toFixed(0)} percent.` : 'Learning curve: no training games yet');
+}
+for (const [key,label] of [['move','Every move'],['vote','Vote / contact reward'],['wall','Wall bump (extra)'],['goal','3 votes at roll call (extra)']]) {
+  const row = document.createElement('label'); row.className = 'reward-row';
+  const text = document.createElement('span'); text.textContent = label;
+  const input = document.createElement('input'); input.type='number'; input.step='1'; input.min='-100'; input.max='100'; input.value=points[key];
+  input.addEventListener('change', () => {
+    if (!input.checkValidity() || !Number.isFinite(input.valueAsNumber)) { input.value=points[key]; return; }
+    points[key]=input.valueAsNumber; resetAgent();
+  });
+  row.append(text,input); $('rewardControls').append(row);
+}
+document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => move(Number(button.dataset.action))));
+document.addEventListener('keydown', event => {
+  if (event.target.matches('input,textarea,select') || event.altKey || event.ctrlKey || event.metaKey) return;
+  const action = {ArrowUp:0,ArrowDown:1,ArrowLeft:2,ArrowRight:3}[event.key];
+  if (action !== undefined) { event.preventDefault(); move(action); }
+});
+$('rewardMode').addEventListener('change', () => {
+  points.repeatVisits = $('rewardMode').value === 'repeat';
+  $('modeDescription').textContent = points.repeatVisits
+    ? 'Campaign rule: keep commitments warm. Every arrival at a wavering member earns the contact reward, even after securing their vote. Wall bumps do not count as contact. The real goal is still three secured votes.'
+    : 'Original: each wavering member pays out only on the first visit.';
+  resetAgent();
+});
+$('newGame').addEventListener('click', newHuman);
+$('train100').addEventListener('click', () => train(100));
+$('train1000').addEventListener('click', () => train(1000));
+$('reset').addEventListener('click', resetAgent);
+$('watch').addEventListener('click', watch);
+resetAgent();
+</script>
+</body>
+</html>
