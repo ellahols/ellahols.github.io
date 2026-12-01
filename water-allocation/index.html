@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Public Water Allocation Lab</title>
+<style>
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #112f35; background: #eaf2f2; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1080px; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+header { background: #153e48; color: #f3fbfa; border-radius: 16px; padding: clamp(1.5rem, 5vw, 4rem); }
+header p { max-width: 58ch; }
+.kicker { font-size: .9rem; letter-spacing: .12em; text-transform: uppercase; color: #b8e4de; }
+h1, h2, h3 { line-height: 1.15; }
+h1 { font: 500 clamp(2.4rem, 6vw, 4.8rem)/1.03 Georgia, serif; margin: .3em 0; }
+h2 { font: 600 1.7rem/1.15 Georgia, serif; margin-top: 0; }
+p, li { line-height: 1.6; }
+section { background: #fff; border: 1px solid #cfdfdf; border-radius: 12px; margin-top: 1rem; padding: clamp(1rem, 3vw, 2rem); }
+.fields, .scores { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+.fields label { display: grid; gap: .4rem; align-content: start; flex: 1 1 12rem; }
+select, input, button { font: inherit; }
+select, input[type=number] { color: inherit; background: #f6faf9; border: 1px solid #7b989b; border-radius: 6px; padding: .45rem; }
+input[type=number] { width: 5.5rem; }
+.fields input[type=number] { width: 100%; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: .55rem; border-bottom: 1px solid #dbe7e6; text-align: left; }
+thead { background: #e9f3f1; }
+button { border: 1px solid #236671; border-radius: 6px; background: #195963; color: white; cursor: pointer; padding: .65rem 1rem; }
+button + button { background: white; color: #195963; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.scores div { background: #e9f3f1; border-radius: 8px; padding: .8rem 1rem; flex: 1 1 9rem; }
+.scores strong { display: block; font-size: 1.6rem; }
+a { color: #135a69; }
+.note { color: #3c5d63; font-size: .9rem; }
+summary { cursor: pointer; font-weight: 650; }
+:focus-visible { outline: 3px solid #b46026; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+:root { color: #102b50; background: #edf5ff; }
+header { background: linear-gradient(125deg, #102e57, #174f8d 65%, #2069ad); }
+.kicker { color: #b9e1ff; }
+.jump { display: inline-block; margin-top: .4rem; color: white; font-weight: 650; }
+.setup { display: grid; grid-template-columns: 1fr 1.2fr; gap: 1rem; }
+section { border-color: #d2e2f4; }
+h2, h3 { color: #12396a; }
+select, input[type=number] { background: #f5f9ff; border-color: #9bb5d4; }
+input[type=range], input[type=checkbox] { accent-color: #246ac1; }
+.switch { display: block; background: #eaf3ff; border-radius: 9px; padding: .7rem; }
+.priority-grid, .profile-grid, .destination-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: .75rem; }
+.priority-card, .profile-grid article, .destination { padding: .85rem; background: #f5f9ff; border: 1px solid #d7e6fa; border-radius: 10px; }
+.priority-card, .destination-title { display: flex; align-items: center; gap: .65rem; }
+.priority-card > span:last-child { flex: 1; min-width: 0; }
+.icon { display: inline-grid; flex: 0 0 2.35rem; place-items: center; width: 2.35rem; height: 2.35rem; background: #e2efff; border-radius: .7rem; font-size: 1.2rem; }
+.range-row { display: flex; align-items: center; gap: .4rem; }
+.range-row input { width: 100%; min-width: 0; margin-left: 0; }
+output { font-weight: 700; }
+.blend { background: #eef5ff; padding: .8rem; margin-top: .8rem; border-radius: .7rem; }
+.blend input { display: block; width: 100%; }
+.blend p, .section-head p, .destination p { margin: .3rem 0; }
+details { margin-top: 1rem; }
+#methods details { margin-top: 0; }
+.profile-grid h3, .destination h3 { font-size: 1rem; margin: 0; }
+.profile-grid p, dl { margin: .45rem 0; font-size: .9rem; }
+.profile-grid dl div { display: flex; justify-content: space-between; gap: .35rem; padding: .25rem 0; border-top: 1px solid #dce8f8; }
+.profile-grid dd { margin: 0; font-weight: 650; }
+.section-head { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.section-head h2 { margin: 0; }
+button { background: #185ca5; border-color: #185ca5; }
+button.secondary { background: white; color: #185ca5; }
+button:disabled { opacity: .5; cursor: default; }
+.scores div, thead { background: #eaf3ff; }
+.legend { display: flex; flex-wrap: wrap; gap: .65rem 1.2rem; margin-bottom: .8rem; }
+.legend span::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: .4em; border-radius: .2em; }
+.learned-key::before, .learned .track span { background: #236bc0; }
+.exact-key::before, .exact .track span { background: #759fd3; }
+.bar-row { display: grid; grid-template-columns: 1fr 3rem; align-items: center; gap: .5rem; margin-top: .5rem; }
+.track { display: block; height: .65rem; border-radius: .4rem; background: #dce8f7; overflow: hidden; }
+.track span { height: 100%; display: block; border-radius: inherit; }
+.bar-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+#alerts p { background: #edf5ff; border-left: 3px solid #3279c3; padding: .65rem .8rem; margin: .45rem 0; }
+#case-notes p { background: #eef5ff; padding: .7rem; border-radius: .65rem; }
+.presenting main { max-width: 1360px; }
+.presenting header, .presenting .setup, .presenting #methods, .presenting .actions { display: none; }
+.presenting #comparison { margin: 0; }
+.presenting .destination-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); }
+@media (max-width: 760px) { .setup { grid-template-columns: 1fr; gap: 0; } .section-head { align-items: center; } }
+@media print { header, .setup, #methods, .actions, #present { display: none; } }
+
+.result-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 290px); gap: 1rem; align-items: start; }
+#stakeholders { background: #e6f1ff; border: 1px solid #bed7f5; border-top: 5px solid #185ca5; border-radius: 12px; padding: 1rem; margin-top: 1rem; }
+#stakeholders h2 { font-size: 1.45rem; margin-bottom: .5rem; }
+.fixed-weight { color: #104784; line-height: 1.45; margin: .5rem 0; }
+.stakeholder-list { display: grid; gap: .55rem; }
+.stakeholder-list article { background: #fff; border: 1px solid #c9dff9; border-radius: .65rem; padding: .65rem; }
+.stakeholder-name { display: flex; justify-content: space-between; align-items: baseline; gap: .4rem; }
+.stakeholder-name h3 { margin: 0; font-size: .95rem; }
+.stakeholder-name strong { color: #1559a2; text-align: right; }
+.stakeholder-list p { margin: .3rem 0; }
+.stakeholder-list meter { width: 100%; height: .75rem; accent-color: #236bc0; }
+.stakeholder-list meter::-webkit-meter-optimum-value { background: #236bc0; }
+.stakeholder-list meter::-moz-meter-bar { background: #236bc0; }
+.stakeholder-list details { margin-top: .45rem; font-size: .84rem; }
+.stakeholder-list dl div { display: flex; justify-content: space-between; gap: .5rem; }
+.stakeholder-list dd { margin: 0; }
+.presenting #stakeholders { margin-top: 0; }
+.notice { background: #dcecff; padding: .8rem; }
+@media (max-width: 760px) { .result-layout { grid-template-columns: minmax(0,1fr); } }
+
+/* Compact experiment surface for live demonstrations. */
+:root { background: #f4f7fc; }
+header { background: transparent; color: #163761; padding: 0 0 1.15rem; border-radius: 0; }
+header h1 { font-size: clamp(2rem, 4.6vw, 3.65rem); }
+header p { margin: .45rem 0; }
+.kicker, .jump { color: #185ca5; }
+.experiment { border: 1px solid #bfd4ed; border-top: 4px solid #246ac1; border-radius: 12px; background: #edf4fd; padding: clamp(.65rem, 2vw, 1.15rem); }
+.setup section, #comparison, #stakeholders { margin-top: 0; }
+.result-layout { margin-top: .9rem; }
+.output-panel { padding: 0; border: 0; margin: 0; background: transparent; min-width: 0; }
+.output-panel h3 { margin: 0 0 .55rem; }
+.experiment-output { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; padding: 1rem 0; }
+.experiment-output .destination-grid { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+.destination { padding: .55rem .65rem; }
+.destination-title .icon { flex-basis: 1.8rem; width: 1.8rem; height: 1.8rem; font-size: 1rem; }
+.destination h3 { margin: 0; }
+.legend { font-size: .88rem; }
+.learning-bars { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .15rem; padding: .5rem .2rem .15rem; list-style: none; background: #edf5ff; border: 1px solid #d2e3fa; border-radius: .65rem; }
+.learning-bars li { display: grid; grid-template-rows: auto 8rem auto; text-align: center; font-size: .75rem; line-height: 1.3; }
+.gap-plot { display: flex; align-items: end; justify-content: center; border-bottom: 1px solid #8db3dd; }
+.gap-plot span { width: 55%; background: #246ac1; border-radius: .2rem .2rem 0 0; }
+.gap-episode { padding-top: .3rem; }
+.axis-label { text-align: center; }
+.presenting .result-layout { margin-top: 0; }
+@media (max-width: 1010px) { .experiment-output { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .setup { gap: .75rem; } }
+</style>
+<main>
+<header>
+  <p class="kicker">AI and Politics · Interactive lab</p>
+  <h1>Public Water Allocation Lab</h1>
+  <p>How should a public agency divide limited water? Change who gets priority, train the agent, and see which needs go unmet.</p>
+  <a class="jump" href="#comparison">View allocation results</a>
+</header>
+<noscript><p class="notice">Open this HTML file in a web browser with JavaScript enabled to run the simulator.</p></noscript>
+<form id="scenario" class="experiment">
+<div class="setup" id="setup">
+<section aria-labelledby="scenario-title">
+  <h2 id="scenario-title">Choose a case</h2>
+  <label for="preset">Location</label>
+  <select id="preset"><option value="coast">Half Moon Bay</option><option value="river">Columbia River Basin</option></select>
+  <p id="context"></p>
+  <label id="housing-toggle" class="switch"><input id="housing" type="checkbox"> Add the farmworker housing case</label>
+  <div id="case-notes"></div>
+  <div class="fields" id="supply"></div>
+  <details><summary>Change operating constraints</summary>
+    <div class="fields" id="constraints"></div>
+    <p class="note">Volumes are illustrative units for one decision. Enter groundwater available to pump after applicable limits. Safe treatment capacity accounts for source quality. Use the supply reduction to test a different estimate for the same decision.</p>
+    <label>Water-rights context <select id="doctrine"><option>Mixed / scenario-specific</option><option>Prior appropriation</option><option>Riparian</option></select></label>
+    <p class="note">Apply rights, contracts, and mandates through binding commitments, delivery caps, and required river flow. The doctrine label records context.</p>
+  </details>
+</section>
+<section aria-labelledby="priority-title">
+  <h2 id="priority-title">Set the reward</h2>
+  <p>Set agency priorities from 0 to 5. Higher ratings make a recipient’s shortage count more.</p>
+  <div id="priorities" class="priority-grid"></div>
+  <details id="delivery-settings"><summary>Edit demand, delivery caps, and basic needs</summary><div class="scroll"><table id="groups"></table></div></details>
+</section>
+</div>
+<div class="result-layout">
+<section id="comparison">
+  <div class="section-head"><div><h2>Compare allocations</h2><p id="result-case" class="note"></p></div>
+    <button type="button" class="secondary" id="present" aria-pressed="false">Present results</button>
+  </div>
+  <div class="actions">
+    <button type="submit" value="5000">Train 5,000 episodes</button>
+    <button type="submit" value="5000" class="secondary" id="continue" hidden>Train 5,000 more</button>
+  </div>
+  <p id="status" role="status"></p>
+  <div id="results" hidden>
+    <div id="scores" class="scores"></div>
+    <div class="experiment-output">
+      <section class="output-panel" aria-labelledby="distribution-title">
+      <h3 id="distribution-title">Where the water goes</h3>
+    <div class="legend"><span class="learned-key">Learned allocation</span><span class="exact-key">Exact benchmark</span></div>
+    <div id="destinations" class="destination-grid"></div>
+      </section>
+      <section class="output-panel" aria-labelledby="learning-title">
+        <h3 id="learning-title">Learning progress</h3>
+        <p class="note">Gap from the exact score. Shorter bars mean the agent got closer.</p>
+        <div id="learning-curve"></div>
+      </section>
+    </div>
+    <h3>Shortfalls and possible remedies</h3>
+    <div id="alerts"></div>
+    <details><summary>View exact allocations and training checkpoints</summary><div class="scroll"><table id="allocation"></table></div><div id="progress"></div></details>
+  </div>
+</section>
+<aside id="stakeholders" aria-labelledby="stakeholder-title">
+  <h2 id="stakeholder-title">Stakeholder satisfaction</h2>
+  <p class="fixed-weight"><strong>35%</strong> stakeholder preferences<br><strong>65%</strong> agency priorities</p>
+  <p class="note">These scoring weights are fixed. Each illustrative profile has an equal share of the stakeholder weight.</p>
+  <div id="profiles" class="stakeholder-list"></div>
+  <details><summary>How satisfaction is calculated</summary><p class="note">Each score averages the share of demand or habitat target met across the destinations a stakeholder rates. Higher-rated destinations count more. The sidebar uses the learned allocation.</p></details>
+</aside>
+</div>
+</form>
+<section id="methods">
+  <details><summary>Methods and reading</summary>
+
+  <p>The reward is the negative of total penalties. Each recipient pays a penalty of <strong>(1 + blended priority) × (unmet share of demand)²</strong>. Each household area and the optional housing community also pay <strong>4 × (unmet share of basic need)²</strong>. Enter a basic-needs target to track this outcome. Columbia habitat pays a squared penalty for falling below its flow target. Required river flow is a hard constraint, and the agency can leave additional surface water in the river.</p>
+  <p>The household multiplier and illustrative case inputs are policy assumptions for the lab. Squaring the deficits makes larger proportional shortages cost more at the margin. The agent uses one-step Q updates with exploration. The exact benchmark uses dynamic programming over the same whole-unit withdrawals and reward. In the Columbia preset, the agent also explores how much surface water to leave in the river. The benchmark can use the maximum feasible remaining surface flow because increasing it never lowers the score for a given set of deliveries.</p>
+  <ul>
+    <li><a href="https://doi.org/10.1002/wrcr.20295">Castelletti and colleagues, multiobjective RL for water systems</a> motivates comparing weighted objectives.</li>
+    <li><a href="https://www.who.int/publications/i/item/9789240015241">WHO, Domestic Water Quantity, Service Level and Health</a> motivates separate tracking of basic household access.</li>
+    <li><a href="https://doi.org/10.2307/1313099">Poff and colleagues, The Natural Flow Regime</a> motivates treating in-stream flows as an outcome. This snapshot simplifies habitat to one flow target.</li>
+    <li><a href="https://www.svcf.org/assets/files/publications/housing-smcs-farmworkers-final-june-2024.pdf">San Mateo County farmworker housing report</a> describes the well and infrastructure barriers behind the housing example.</li>
+    <li><a href="https://doi.org/10.1787/9789264229631-en">OECD, Water Resources Allocation</a> motivates separating allocation rules from policy preferences.</li>
+    <li><a href="https://coastsidewater.org/reports_and_studies/2025-Urban-Water-Management-Plan.pdf">Coastside County Water District’s management plan</a> and <a href="https://www.fisheries.noaa.gov/west-coast/sustainable-fisheries/columbia-river-basin-salmon-and-steelhead-fisheries">NOAA’s Columbia fisheries overview</a> provide case context.</li>
+  </ul>
+  </details>
+</section>
+</main>
+<script>
+/* A terminal, one-decision environment. Each action is a complete allocation. */
+(function (root) {
+  function environment(config) {
+    const {surface, groundwater, treatment, loss, groups, habitat} = config;
+    const available = surface + groundwater;
+    const rows = groups.map(group => ({
+      ...group,
+      min: group.minimum,
+      max: Math.min(group.capacity, Math.ceil(group.demand / (1 - loss))),
+      value(gross) {
+        const delivered = Math.min(group.demand, gross * (1 - loss));
+        const deficit = (group.demand - delivered) / (group.demand || 1);
+        const basic = Math.max(0, group.basic - delivered) / (group.basic || 1);
+        return {
+          delivered,
+          loss: gross - gross * (1 - loss),
+          surplus: Math.max(0, gross * (1 - loss) - delivered),
+          penalty: (1 + group.weight) * deficit ** 2,
+          basicPenalty: 4 * basic ** 2
+        };
+      }
+    }));
+    if (habitat) rows.push({
+      name: 'River habitat', min: habitat.minimum, max: surface,
+      demand: habitat.target, basic: 0,
+      value(flow) {
+        return {delivered: flow, penalty: habitat.weight *
+          (Math.max(0, habitat.target - flow) / (habitat.target || 1)) ** 2,
+        basicPenalty: 0, loss: 0, surplus: 0};
+      }
+    });
+    const minHabitat = habitat?.minimum || 0;
+    const deliveryBudget = Math.min(treatment, available - minHabitat);
+    const minima = groups.reduce((sum, group) => sum + group.minimum, 0);
+    if (rows.some(row => row.max < row.min) || minima > deliveryBudget) {
+      throw new Error('The entered rules exceed supply, safe treatment, or delivery capacity. Review the minimum commitments and available capacity.');
+    }
+    const cost = (row, units) => {
+      const result = row.value(units);
+      return result.penalty + result.basicPenalty;
+    };
+    function step(action) {
+      const withdrawn = action.slice(0, groups.length).reduce((a, b) => a + b, 0);
+      const river = habitat ? action.at(-1) : 0;
+      if (action.length !== rows.length || withdrawn > treatment || withdrawn + river > available ||
+          rows.some((row, i) => !Number.isInteger(action[i]) || action[i] < row.min || action[i] > row.max)) {
+        throw new Error('Allocation violates the scenario constraints.');
+      }
+      const outcomes = rows.map((row, i) => ({...row, ...row.value(action[i])}));
+      return {action, outcomes, reward: -outcomes.reduce((sum, row) => sum + row.penalty + row.basicPenalty, 0),
+        withdrawn, unused: available - withdrawn - river, terminated: true};
+    }
+    function optimize() {
+      // Keep the best delivery allocation at each possible gross withdrawal.
+      let plans = Array(deliveryBudget + 1).fill(null);
+      plans[0] = {cost: 0, action: []};
+      for (const row of rows.slice(0, groups.length)) {
+        const next = Array(plans.length).fill(null);
+        plans.forEach((plan, used) => {
+          if (!plan) return;
+          for (let units = row.min; units <= row.max && used + units < plans.length; units++) {
+            const score = plan.cost + cost(row, units);
+            const total = used + units;
+            if (!next[total] || score < next[total].cost) {
+              next[total] = {cost: score, action: [...plan.action, units]};
+            }
+          }
+        });
+        plans = next;
+      }
+      let best;
+      plans.forEach((plan, used) => {
+        if (!plan) return;
+        const flow = Math.min(surface, available - used);
+        const action = habitat ? [...plan.action, flow] : plan.action;
+        const result = step(action);
+        if (!best || result.reward > best.reward + 1e-10) best = result;
+      });
+      return best;
+    }
+    function sample(random) {
+      const order = groups.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      const action = groups.map(group => group.minimum);
+      let remaining = deliveryBudget - minima;
+      for (const index of order) {
+        const extra = Math.floor(random() * (1 + Math.min(remaining, rows[index].max - action[index])));
+        action[index] += extra;
+        remaining -= extra;
+      }
+      if (habitat) {
+        const maximum = Math.min(surface, available - deliveryBudget + remaining);
+        action.push(habitat.minimum + Math.floor(random() * (1 + maximum - habitat.minimum)));
+      }
+      return action;
+    }
+    return {step, optimize, sample};
+  }
+
+  function learner(env, seed = 158) {
+    let state = seed;
+    let best;
+    let episodes = 0;
+    const values = new Map();
+    const history = [];
+    function random() {
+      state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+      return state / 4294967296;
+    }
+    function train(count) {
+      for (let i = 0; i < count; i++) {
+        const action = !best || random() < 0.35 ? env.sample(random) : best.action;
+        const result = env.step(action);
+        const key = action.join(',');
+        const entry = values.get(key) || {visits: 0, q: 0};
+        entry.q += (result.reward - entry.q) / ++entry.visits;
+        values.set(key, entry);
+        if (!best || entry.q > best.q) best = {action, q: entry.q};
+        episodes++;
+        if (episodes % 100 === 0) history.push({episodes, reward: best.q});
+      }
+      return env.step(best.action);
+    }
+    return {train, history, get episodes() { return episodes; }, get explored() { return values.size; }};
+  }
+  const api = {environment, learner};
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.WaterAllocation = api;
+})(globalThis);
+</script>
+<script>
+'use strict';
+
+const byId = id => document.getElementById(id);
+const presets = {
+  coast: {
+    context: 'A fictionalized local public water agency in the Half Moon Bay area. Visitors can add the separate farmworker housing case below.',
+    surface: 45, groundwater: 15, treatment: 60,
+    groups: [
+      ['Household area A', 23, 26, 10, 5, 0],
+      ['Household area B', 21, 25, 10, 5, 0],
+      ['Farms', 24, 28, 0, 3, 0],
+      ['Businesses', 17, 21, 0, 2, 0]
+    ],
+    profiles: [
+      ['Residents and housing advocates', 'Reliable household service and connection access', [5, 5, 2, 2, 5]],
+      ['Growers and nurseries', 'Irrigation and crop losses', [3, 3, 5, 2, 3]],
+      ['Local businesses', 'Commercial service continuity', [3, 3, 2, 5, 3]],
+      ['City and county service representatives', 'Households, essential services and local commerce', [5, 5, 2, 4, 5]]
+    ]
+  },
+  river: {
+    context: 'A fictional local public agency in the Columbia River Basin. Salmon and steelhead habitat is represented by water left in the river. Tribal governments have roles as sovereigns, rights holders and fisheries co-managers.',
+    surface: 55, groundwater: 10, treatment: 65,
+    groups: [
+      ['Household area A', 18, 22, 8, 5, 0],
+      ['Household area B', 18, 22, 8, 5, 0],
+      ['Farms', 28, 30, 0, 4, 0],
+      ['Businesses', 13, 18, 0, 3, 0]
+    ],
+    profiles: [
+      ['Household representatives', 'Drinking water and essential service', [5, 5, 2, 2, 3]],
+      ['Irrigators', 'Farm deliveries and agricultural livelihoods', [3, 3, 5, 2, 2]],
+      ['Businesses and employers', 'Commercial and industrial service', [3, 3, 2, 5, 2]],
+      ['Fisheries and habitat advocates', 'In-stream flows and fish habitat', [3, 3, 2, 2, 5]]
+    ]
+  }
+};
+
+let agent, env, config, benchmark;
+const current = () => presets[byId('preset').value];
+const river = () => byId('preset').value === 'river';
+const housing = () => !river() && byId('housing').checked;
+const names = () => [...current().groups.map(row => row[0]), ...(housing() ? ['Farmworker housing (area B)'] : []), ...(river() ? ['River habitat'] : [])];
+const value = id => Number(byId(id).value);
+const number = (id, initial, max = 120, title = id) =>
+  `<input id="${id}" aria-label="${title}" type="number" min="0" max="${max}" value="${initial}" required>`;
+const field = (title, id, initial, max) => `<label>${title} ${number(id, initial, max, title)}</label>`;
+const format = (value, digits = 1) => Number(value.toFixed(digits)).toLocaleString('en-US');
+
+const icons = ['🏠', '🏘️', '🌱', '🏪'];
+function iconFor(name, index) {
+  const icon = name === 'River habitat' ? '🐟' : icons[index] || '🏡';
+  return `<span class="icon" aria-hidden="true">${icon}</span>`;
+}
+
+const STAKEHOLDER_INFLUENCE = 0.35;
+
+function renderStakeholders(outcomes) {
+  byId('profiles').innerHTML = current().profiles.map(([label, interest, ratings]) => {
+    let weightedFulfillment = 0;
+    let totalWeight = 0;
+    outcomes?.forEach((row, index) => {
+      if (row.demand <= 0) return;
+      const weight = ratings[index];
+      weightedFulfillment += weight * Math.min(1, row.delivered / row.demand);
+      totalWeight += weight;
+    });
+    const percent = totalWeight ? 100 * weightedFulfillment / totalWeight : null;
+    const score = percent === null ? (outcomes ? 'No active targets' : 'Train to calculate') : format(percent, 0) + '%';
+    return `<article><div class="stakeholder-name"><h3>${label}</h3><strong>${score}</strong></div>
+      <p class="note">${interest}</p>
+      ${percent === null ? '' : `<meter min="0" max="100" value="${percent}" aria-label="${label} satisfaction">${score}</meter>`}
+      <details><summary>Destination ratings</summary><dl>
+        ${names().map((name, i) => `<div><dt>${name}</dt><dd>${ratings[i]}/5</dd></div>`).join('')}
+      </dl></details></article>`;
+  }).join('');
+}
+
+function invalidate() {
+  agent = null;
+  byId('results').hidden = true;
+  renderStakeholders();
+  byId('continue').hidden = true;
+  byId('present').disabled = true;
+  byId('result-case').textContent = byId('preset').selectedOptions[0].textContent +
+    (housing() ? ' · Farmworker housing included' : '');
+  byId('status').textContent = 'Train the agent to compare its allocation with the exact benchmark.';
+}
+
+function groupRow([name, demand, capacity, basic, , minimum], index) {
+  return `<tr><th scope="row">${name}</th>
+    <td>${number('demand' + index, demand, 120, name + ' demand')}</td>
+    <td>${number('capacity' + index, capacity, 120, name + ' delivery cap')}</td>
+    <td>${number('minimum' + index, minimum, 120, name + ' binding minimum')}</td>
+    <td>${index < 2 || index === 4 ? number('basic' + index, basic, 120, name + ' basic need') : '—'}</td>
+    </tr>`;
+}
+
+function renderExtras() {
+  byId('case-notes').innerHTML = housing() ?
+    '<p>The new housing needs a water connection. In this illustrative case, the existing well is unavailable due to overdraft and a new on-site well is too costly. Housing demand is counted separately within area B. A zero delivery cap represents the missing connection. Raise the cap to test a hypothetical connection.</p>' : '';
+  byId('housing-row').innerHTML = housing() ? groupRow(['Farmworker housing (area B)', 8, 0, 5, 5, 0], 4) : '';
+  const defaults = [...current().groups.map(row => row[4]), 5];
+  const existing = names().map((name, i) => byId(name === 'River habitat' ? 'river-priority' : 'priority' + i)?.value);
+  byId('priorities').innerHTML = names().map((name, i) => {
+    const habitat = name === 'River habitat';
+    const id = habitat ? 'river-priority' : 'priority' + i;
+    const priority = existing[i] ?? (habitat ? 4 : defaults[i]);
+    return `<label class="priority-card" for="${id}">${iconFor(name, i)}
+      <span><strong>${name}</strong><span class="range-row">
+      <input id="${id}" type="range" min="0" max="5" value="${priority}">
+      <output for="${id}">${priority}</output></span></span></label>`;
+  }).join('');
+  invalidate();
+}
+
+function loadPreset() {
+  const preset = current();
+  byId('context').textContent = preset.context;
+  byId('housing').checked = false;
+  byId('housing-toggle').hidden = river();
+  byId('doctrine').selectedIndex = river() ? 1 : 0;
+  byId('priorities').innerHTML = '';
+  byId('supply').innerHTML = [
+    field('Surface water flow', 'surface', preset.surface),
+    field('Usable groundwater', 'groundwater', preset.groundwater)
+  ].join('');
+  byId('constraints').innerHTML = [
+    field('Safe treatment and delivery cap', 'treatment', preset.treatment),
+    field('System losses (%)', 'loss', 5, 95),
+    field('Surface supply reduction for sensitivity check', 'forecast', 0),
+    ...(river() ? [
+      field('Required river flow', 'river-minimum', 12),
+      field('Habitat flow target', 'river-target', 25)
+    ] : [])
+  ].join('');
+  byId('groups').innerHTML = '<thead><tr><th>Recipient</th><th>Demand</th><th>Delivery cap</th><th>Binding minimum</th><th>Basic needs</th></tr></thead>' +
+    `<tbody>${preset.groups.map(groupRow).join('')}</tbody><tbody id="housing-row"></tbody>`;
+  renderExtras();
+}
+
+function readConfig() {
+  const influence = STAKEHOLDER_INFLUENCE;
+  const blend = (agency, i) => {
+    const profiles = current().profiles;
+    const average = profiles.reduce((sum, profile) => sum + profile[2][i], 0) / profiles.length;
+    return (1 - influence) * agency + influence * average;
+  };
+  const allNames = names();
+  const recipients = river() ? allNames.slice(0, -1) : allNames;
+  const groups = recipients.map((name, i) => ({
+    name, demand: value('demand' + i), capacity: value('capacity' + i), minimum: value('minimum' + i),
+    basic: byId('basic' + i) ? value('basic' + i) : 0, weight: blend(value('priority' + i), i)
+  }));
+  if (groups.some(group => group.basic > group.demand)) {
+    throw new Error('Basic needs must be within the entered demand for each household group.');
+  }
+  return {
+    surface: Math.max(0, value('surface') - value('forecast')),
+    groundwater: value('groundwater'), treatment: value('treatment'), loss: value('loss') / 100,
+    groups, habitat: river() ? {minimum: value('river-minimum'), target: value('river-target'),
+      weight: 1 + blend(value('river-priority'), 4)} : null
+  };
+}
+
+function remedy(group, index, learned) {
+  const target = group.basic > learned.outcomes[index].delivered + 1e-8 ? group.basic : group.demand;
+  const required = Math.ceil(target / (1 - config.loss) - 1e-9);
+  if (required > group.capacity) {
+    return 'Review the delivery limit. A connection, higher delivery capacity, or an alternate supply could help.';
+  }
+  const groups = config.groups.map((recipient, i) => i === index ?
+    {...recipient, minimum: Math.max(required, recipient.minimum)} : recipient);
+  try {
+    // First check whether unused water could close the gap without cutting other allocations.
+    const preserved = groups.map((recipient, i) => ({
+      ...recipient, minimum: Math.max(recipient.minimum, learned.action[i])
+    }));
+    const habitat = config.habitat && {...config.habitat, minimum: learned.action.at(-1)};
+    try {
+      WaterAllocation.environment({...config, groups: preserved, habitat});
+      return 'The agency can meet this target without cutting other deliveries or river flow.';
+    } catch {
+      // The remedy may still be feasible if another recipient can receive less.
+    }
+    const alternative = WaterAllocation.environment({...config, groups}).optimize();
+    const reduced = config.groups.filter((_, i) => alternative.outcomes[i].delivered < learned.outcomes[i].delivered - 1e-8);
+    const habitatTradeoff = config.habitat && alternative.action.at(-1) < learned.action.at(-1);
+    const tradeoffs = [...reduced.map(row => row.name), ...(habitatTradeoff ? ['river habitat'] : [])];
+    return tradeoffs.length ? 'A feasible reallocation meets this target by reducing water for ' + tradeoffs.join(', ') + '.' :
+      'A feasible reallocation can meet this target without reducing other deliveries or river flow.';
+  } catch {
+    return 'Meeting this individual target would require more usable supply or treatment, or a change to a binding commitment.';
+  }
+}
+
+function renderResults(learned) {
+  const metrics = [
+    ['Learned score', format(learned.reward, 3)],
+    ['Exact score', format(benchmark.reward, 3)],
+    ['Score gap', format(Math.max(0, benchmark.reward - learned.reward), 3)]
+  ];
+  byId('scores').innerHTML = metrics.map(([title, amount]) => `<div><strong>${amount}</strong>${title}</div>`).join('');
+  byId('allocation').innerHTML = '<thead><tr><th>Recipient</th><th>Demand / target</th><th>Learned delivery / flow</th><th>Exact delivery / flow</th><th>Learned shortfall</th><th>Basic shortfall</th></tr></thead><tbody>' +
+    learned.outcomes.map((row, i) => `<tr><th scope="row">${row.name}</th><td>${row.demand}</td>
+      <td>${format(row.delivered)}</td><td>${format(benchmark.outcomes[i].delivered)}</td>
+      <td>${format(Math.max(0, row.demand - row.delivered))}</td>
+      <td>${row.basic ? format(Math.max(0, row.basic - row.delivered)) : '—'}</td></tr>`).join('') + '</tbody>';
+  const alerts = config.groups.flatMap((group, i) => {
+    const delivered = learned.outcomes[i].delivered;
+    if (delivered >= group.demand - 1e-8) return [];
+    const basicGap = group.basic - delivered;
+    const label = basicGap > 1e-8 ? 'Basic household shortfall of ' + format(basicGap) : 'Demand shortfall of ' + format(group.demand - delivered);
+    return [`<p><strong>${group.name}</strong> · ${label} units. ${remedy(group, i, learned)}</p>`];
+  });
+  if (config.habitat && learned.action.at(-1) < config.habitat.target) {
+    alerts.push('<p><strong>River habitat</strong> · Flow is below the illustrative target. Compare the exact allocation or test lower diversions.</p>');
+  }
+  byId('alerts').innerHTML = alerts.join('') || '<p>All entered targets are met.</p>';
+  byId('destinations').innerHTML = learned.outcomes.map((row, i) => {
+    const exact = benchmark.outcomes[i].delivered;
+    const scale = Math.max(1, row.demand, row.delivered, exact);
+    const bar = (amount, reference) => `<div class="bar-row ${reference ? 'exact' : 'learned'}">
+      <span class="track" aria-hidden="true"><span style="width:${100 * amount / scale}%"></span></span>
+      <strong aria-label="${reference ? 'Exact' : 'Learned'} ${format(amount)} units">${format(amount)}</strong></div>`;
+    return `<article class="destination"><div class="destination-title">${iconFor(row.name, i)}<h3>${row.name}</h3></div>
+      <p class="note">${row.name === 'River habitat' ? 'Target' : 'Requested'} ${format(row.demand)} units</p>
+      ${bar(row.delivered, false)}${bar(exact, true)}</article>`;
+  }).join('');
+  const history = agent.history;
+  const checkpoints = Math.min(8, history.length);
+  const reported = Array.from({length: checkpoints}, (_, i) =>
+    history[Math.round(i * (history.length - 1) / Math.max(1, checkpoints - 1))]);
+  const gaps = reported.map(row => Math.max(0, benchmark.reward - row.reward));
+  const scale = Math.max(0.001, ...gaps);
+  byId('learning-curve').innerHTML = `<ol class="learning-bars" aria-label="Score gap by training episode">
+    ${reported.map((row, i) => `<li>
+      <span class="gap-value">${format(gaps[i], 3)}</span>
+      <span class="gap-plot" aria-hidden="true"><span style="height:${100 * gaps[i] / scale}%"></span></span>
+      <span class="gap-episode">${format(row.episodes / 1000, 1)}k</span>
+    </li>`).join('')}
+  </ol><p class="note axis-label">Training episodes</p>`;
+  byId('progress').innerHTML = '<table><thead><tr><th>Episodes</th><th>Best reward so far</th></tr></thead><tbody>' +
+    reported.map(row => `<tr><td>${row.episodes}</td><td>${format(row.reward, 3)}</td></tr>`).join('') + '</tbody></table>';
+  byId('status').textContent = `${agent.episodes.toLocaleString()} episodes · ${agent.explored.toLocaleString()} allocations explored · ${format(learned.withdrawn)} units withdrawn · ${format(learned.unused)} units unassigned`;
+  renderStakeholders(learned.outcomes);
+  byId('results').hidden = false;
+  byId('present').disabled = false;
+  byId('continue').hidden = false;
+}
+
+function train(count, restart = false) {
+  try {
+    if (!agent || restart) {
+      config = readConfig();
+      env = WaterAllocation.environment(config);
+      benchmark = env.optimize();
+      agent = WaterAllocation.learner(env);
+    }
+    renderResults(agent.train(count));
+  } catch (error) {
+    byId('status').textContent = error.message;
+  }
+}
+
+byId('scenario').addEventListener('invalid', event => {
+  event.target.closest('details')?.setAttribute('open', '');
+}, true);
+byId('scenario').addEventListener('submit', event => {
+  event.preventDefault();
+  train(5000, event.submitter?.id !== 'continue');
+});
+byId('scenario').addEventListener('input', event => {
+  const input = event.target;
+  if (input === byId('preset')) return;
+  if (input === byId('housing')) {
+    renderExtras();
+    if (byId('scenario').checkValidity()) train(5000);
+  } else {
+    if (input.type === 'range') input.nextElementSibling.textContent = input.value;
+    invalidate();
+  }
+});
+byId('preset').addEventListener('change', () => {
+  loadPreset();
+  train(5000);
+});
+byId('present').addEventListener('click', () => {
+  const active = document.body.classList.toggle('presenting');
+  byId('present').textContent = active ? 'Exit presentation' : 'Present results';
+  byId('present').setAttribute('aria-pressed', String(active));
+  byId('comparison').scrollIntoView({block: 'start'});
+});
+loadPreset();
+train(5000);
+</script>
+</html>
