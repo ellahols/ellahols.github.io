@@ -157,12 +157,16 @@ header .section-head { align-items:flex-start; }
   <label>Location <select id="location"><option value="coast">Half Moon Bay</option><option value="river">Columbia River Basin</option></select></label></section>
 <section id="housing-step"><h2><span class="step">STEP 2</span>Add farmworker housing?</h2>
   <label class="switch"><input type="checkbox" id="housing"> Include the farmworker housing case</label>
-  <p class="note">The housing site needs water but has no connection. The existing well is drawn down, and a new well is too costly in this scenario.</p></section>
+  <div id="well-option" hidden>
+    <label class="switch"><input type="checkbox" id="well"> Connect housing to an existing, usable well</label>
+    <p class="note">With the connection off, the site receives no water. The original well is drawn down, and a new well is too costly. Turn the connection on to test access to a different well using the same simulated groundwater supply.</p>
+  </div>
+</section>
 <section><h2><span class="step">STEP 3</span>Choose groundwater conditions</h2>
   <label>Groundwater level <select id="groundwater"><option value="5">Dry</option><option value="15" selected>Normal</option><option value="25">Wet</option></select></label>
   <p class="note">Normal is the baseline. Dry means less groundwater is available to pump. Wet means more is available.</p></section>
 <section><h2><span class="step">STEP 4</span>Set rewards</h2>
-  <p>Spend up to 12 priority points. Each destination can receive up to 5. A higher priority makes that destination’s shortfall cost more points.</p>
+  <p>Spend up to 12 priority points. Each slider runs from 0 to 5. If you run out of points, lower another priority before raising one. A higher priority makes that destination’s shortfall cost more points.</p>
   <div id="priorities" class="priority-grid"></div><p id="budget" role="status"></p></section>
 <section><h2><span class="step">STEP 5</span>Train the agent</h2>
   <p>The agent experiments with rules for dividing water. It learns which rules score well across simulated supplies and demands while accounting for shortage penalties, stakeholder preferences, and physical limits.</p>
@@ -172,10 +176,13 @@ header .section-head { align-items:flex-start; }
   <button type="button" id="test" disabled>Run simulated test</button></section>
 <div id="results" class="results-columns" hidden>
 <section><h2><span class="step">STEP 7</span>Read the score</h2>
-  <div id="scores" class="scores"></div><p id="explanation"></p>
+  <div id="scores" class="scores"></div>
+  <p class="note">Both scores are averages across the same 100 simulated tests. In each test, the best possible score uses the same water supply, delivery limits, and priorities as the agent.</p>
+  <p id="explanation"></p>
   <h3>Water delivered in one test scenario</h3>
   <p class="note">One unit is one megaliter (one million liters) in this simulated day. “Requested” is how much a destination needs.</p>
   <div id="destinations" class="destination-grid"></div>
+  <p class="note">The best overall plan earns the highest total score across all destinations.</p>
   <h3>Shortfalls and penalties in this scenario</h3><div id="alerts"></div></section>
 <aside id="stakeholders"><h2>Stakeholder satisfaction</h2>
   <p class="note">Average across 100 tests. Scores reflect how much demand was met at each stakeholder’s preferred destinations, with extra weight for destinations you prioritize. The reward blends 65% agency priorities and 35% stakeholder preferences.</p>
@@ -186,7 +193,7 @@ header .section-head { align-items:flex-start; }
   <details><summary>Methods and reading</summary>
 
   <p>The agent uses one-step reinforcement learning. It explores water allocation rules, observes their rewards, and updates the estimated reward for each rule. Separate random streams create training and test scenarios.</p>
-  <p>The score starts at 100 and subtracts normalized penalties. The penalty for each destination rises with the square of the fraction of its demand that goes unmet. Basic household shortages incur an extra penalty. The exact benchmark finds the best feasible allocation for each snapshot.</p>
+  <p>The score starts at 100 and subtracts normalized penalties. The penalty for each destination rises with the square of the fraction of its demand that goes unmet. Basic household shortages incur an extra penalty. The simulation calculates the best possible score by finding the highest-scoring feasible allocation in each test.</p>
   <ul>
     <li><a href="https://doi.org/10.1002/wrcr.20295">Castelletti and colleagues, multiobjective RL for water systems</a> motivates comparing weighted objectives.</li>
     <li><a href="https://www.who.int/publications/i/item/9789240015241">WHO, Domestic Water Quantity, Service Level and Health</a> motivates separate tracking of basic household access.</li>
@@ -318,8 +325,9 @@ const profiles = {
 };
 const river = () => id('location').value === 'river';
 const people = () => profiles[river() ? 'river' : 'coast'];
+const hasWell = () => !river() && id('housing').checked && id('well').checked;
 const destinations = () => [...core, ...(river() ? [['River habitat','🐟',25,0,0]] :
-  id('housing').checked ? [['Farmworker housing','🏡',8,5,0]] : [])];
+  id('housing').checked ? [['Farmworker housing','🏡',8,5,hasWell() ? 12 : 0]] : [])];
 const format = (number, decimals = 1) => number.toFixed(decimals);
 let priorities, agent;
 function reset() {
@@ -329,17 +337,17 @@ function reset() {
   id('test').disabled = true;
   id('results').hidden = true;
 }
-function updateBudget() {
+function updateBudget(message = '') {
   const left = 12 - priorities.reduce((sum, points) => sum + points, 0);
-  id('budget').textContent = left + ' of 12 priority points remaining';
+  id('budget').textContent = left + ' of 12 priority points remaining.' + (message ? ' ' + message : '');
   priorities.forEach((points, i) => {
-    id('priority-' + i).max = Math.min(5, points + left);
     id('priority-' + i).value = points;
     id('points-' + i).textContent = points;
   });
 }
 function setup() {
   id('housing-step').hidden = river();
+  id('well-option').hidden = river() || !id('housing').checked;
   const rows = destinations();
   priorities = rows.length === 3 ? [5,4,3] : [4,3,2,3];
   id('priorities').innerHTML = rows.map(([name, icon], i) =>
@@ -404,12 +412,12 @@ function showSnapshot({env, learned, exact}) {
       <span class="track" aria-hidden="true"><span style="width:${100 * amount / scale}%"></span></span></div>`;
     return `<article class="destination"><div class="destination-title"><span class="icon" aria-hidden="true">${destinations()[i][1]}</span><h3>${row.name}</h3></div>
       <p class="note">${row.name === 'River habitat' ? 'Target' : 'Requested'} ${row.demand} units</p>
-      ${bar('RL agent',row.delivered,'learned')}${bar('Exact benchmark',benchmark,'exact')}</article>`;
+      ${bar('Water delivered by the agent',row.delivered,'learned')}${bar('Water delivered in the best overall plan',benchmark,'exact')}</article>`;
   }).join('');
   id('alerts').innerHTML = learned.outcomes.filter(row => row.penalty + row.basicPenalty > 1e-8).map(row => {
     const penalty = points => format(env.penaltyPoints(points),2);
     const extra = row.basicPenalty ? ` Basic needs fell short by ${format(row.basic-row.delivered)} units, costing another ${penalty(row.basicPenalty)} score points.` : '';
-    const note = row.name === 'Farmworker housing' ? ' A connection or alternative supply is needed.' : '';
+    const note = row.name === 'Farmworker housing' && !hasWell() ? ' A connection or alternative supply is needed.' : '';
     return `<p><strong>${row.name}</strong> fell short by ${format(row.demand-row.delivered)} units, costing ${penalty(row.penalty)} score points.${extra}${note}</p>`;
   }).join('') || '<p>All targets were met.</p>';
 }
@@ -424,10 +432,10 @@ function test() {
   const learned = average(trial => trial.env.score(trial.learned));
   const exact = average(trial => trial.env.score(trial.exact));
   const metric = (label, value) => `<div><strong>${value}</strong>${label}</div>`;
-  id('scores').innerHTML = metric('RL agent',format(learned)+' / 100') +
-    metric('Exact benchmark',format(exact)+' / 100') + metric('Gap',format(Math.max(0,exact-learned))+' points');
+  id('scores').innerHTML = metric('Trained agent',format(learned)+' / 100') +
+    metric('Best possible score',format(exact)+' / 100') + metric('Points from best',format(Math.max(0,exact-learned))+' points');
   const basic = trials.filter(trial => trial.learned.outcomes.some(row => row.basicPenalty > 0)).length;
-  id('explanation').textContent = `The agent lost ${format(100-learned)} points on average to weighted shortfalls. A score of 100 means every target was met. The exact benchmark is the best feasible score for each test. Basic household needs fell short in ${basic} of 100 tests.`;
+  id('explanation').textContent = `The agent lost ${format(100-learned)} points on average to weighted shortfalls. A score of 100 means every target was met. Basic household needs fell short in ${basic} of 100 tests.`;
   showSnapshot(trials[0]);
   id('profiles').innerHTML = people().map(([name, ratings]) => {
     const score = average(({learned:result}) => {
@@ -445,14 +453,25 @@ function test() {
   }).join('');
   id('results').hidden = false;
 }
-id('location').addEventListener('change', () => { id('housing').checked = false; setup(); });
-id('housing').addEventListener('change', setup);
+id('location').addEventListener('change', () => {
+  id('housing').checked = false;
+  id('well').checked = false;
+  setup();
+});
+id('housing').addEventListener('change', () => {
+  if (!id('housing').checked) id('well').checked = false;
+  setup();
+});
+id('well').addEventListener('change', reset);
 id('groundwater').addEventListener('change', reset);
 id('priorities').addEventListener('input', event => {
   const i = Number(event.target.id.split('-')[1]);
-  priorities[i] = Number(event.target.value);
-  updateBudget();
-  reset();
+  const requested = Number(event.target.value);
+  const available = 12 - priorities.reduce((sum, points, index) => sum + (index === i ? 0 : points), 0);
+  const previous = priorities[i];
+  priorities[i] = Math.min(requested, available);
+  updateBudget(requested > available ? 'Lower another priority to free up points.' : '');
+  if (priorities[i] !== previous) reset();
 });
 id('reset').addEventListener('click', reset);
 id('train').addEventListener('click', () => {
