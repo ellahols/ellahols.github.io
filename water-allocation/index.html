@@ -159,7 +159,7 @@ header .section-head { align-items:flex-start; }
   <label class="switch"><input type="checkbox" id="housing"> Include the farmworker housing case</label>
   <div id="well-option" hidden>
     <label class="switch"><input type="checkbox" id="well"> Connect housing to an existing, usable well</label>
-    <p class="note">With the connection off, the site receives no water. The original well is drawn down, and a new well is too costly. Turn the connection on to test access to a different well using the same simulated groundwater supply.</p>
+    <p class="note">With the connection off, the site receives no water. The original well is drawn down, and a new well is too costly. Turning it on reserves 6 of your 12 priority points and deducts 10 points from the final score for connection costs. Pumping above the simulated well limit adds an overdraft penalty. The limit depends on groundwater conditions. These illustrative penalties do not establish whether a real well is in overdraft.</p>
   </div>
 </section>
 <section><h2><span class="step">STEP 3</span>Choose groundwater conditions</h2>
@@ -185,15 +185,24 @@ header .section-head { align-items:flex-start; }
   <p class="note">The best overall plan earns the highest total score across all destinations.</p>
   <h3>Shortfalls and penalties in this scenario</h3><div id="alerts"></div></section>
 <aside id="stakeholders"><h2>Stakeholder satisfaction</h2>
-  <p class="note">Average across 100 tests. Scores reflect how much demand was met at each stakeholder’s preferred destinations, with extra weight for destinations you prioritize. The reward blends 65% agency priorities and 35% stakeholder preferences.</p>
+  <p class="note">Average across 100 tests. Scores reflect how much demand was met at each stakeholder’s preferred destinations, with extra weight for destinations you prioritize. The reward blends 65% agency priorities and 35% stakeholder preferences. When the well is connected, its cost and overdraft penalties also lower each satisfaction score.</p>
   <div id="profiles" class="stakeholder-list"></div></aside>
 </div>
 </div>
 <section id="methods">
   <details><summary>Methods and reading</summary>
 
-  <p>The agent uses one-step reinforcement learning. It explores water allocation rules, observes their rewards, and updates the estimated reward for each rule. Separate random streams create training and test scenarios.</p>
-  <p>The score starts at 100 and subtracts normalized penalties. The penalty for each destination rises with the square of the fraction of its demand that goes unmet. Basic household shortages incur an extra penalty. The simulation calculates the best possible score by finding the highest-scoring feasible allocation in each test.</p>
+  <h3>Scenarios and allocation rules</h3>
+  <p>Each episode represents one simulated day. A unit is one megaliter, or one million liters. Half Moon Bay and the Columbia River Basin both serve households, farms, and businesses. Columbia also has a required minimum river flow and a separate habitat target. Half Moon Bay can add farmworker housing. Dry, Normal, and Wet change the available groundwater distribution. Surface water and demand also vary across episodes, and the model applies treatment limits, delivery limits, and 5% delivery losses.</p>
+  <p>Each destination slider runs from 0 to 5. The total budget is 12 priority points in either location. The shortage weights blend 65% agency slider priorities and 35% average stakeholder preferences. Higher weights make shortages cost more.</p>
+  <h3>Learning and evaluation</h3>
+  <p>The one-step reinforcement learning agent tries 200 candidate allocation rules. It updates each rule’s estimated reward from observed scores and continues to explore in batches of 5,000 episodes. Reset training clears the learned estimates. Testing evaluates the selected rule on 100 separately generated scenarios without updating it.</p>
+  <p>The score starts at 100, subtracts penalties, and has a floor of zero. A destination’s shortage penalty rises with the square of the share of demand left unmet. Basic household needs have an additional shortage penalty. The Best possible score averages the highest feasible score in each of the same 100 tests. Points from best is the difference between the two averages. The allocation bars and itemized penalties show one test scenario.</p>
+  <h3>Farmworker housing and well costs</h3>
+  <p>The site receives no water with the connection off. Connecting it to a hypothetical usable well lets it draw from the existing simulated groundwater supply, subject to the site’s capacity. The connection reserves 6 of the 12 priority points, leaving 6 for the sliders, and deducts 10 points from the score even if no water is pumped. Pumping above the modeled limit adds a penalty that grows with the square of the excess. The limits are 1, 5, and 8 units per day under Dry, Normal, and Wet conditions, respectively. The thresholds and costs are illustrative assumptions for the lab.</p>
+  <h3>Stakeholder satisfaction</h3>
+  <p>Each stakeholder’s satisfaction starts with the share of demand met at its preferred destinations. Your slider priorities give those destinations additional weight. With the well connected, the same connection and overdraft deductions reduce each stakeholder’s satisfaction, with a floor of zero. The sidebar averages these percentages over the 100 tests.</p>
+  <h3>Further reading</h3>
   <ul>
     <li><a href="https://doi.org/10.1002/wrcr.20295">Castelletti and colleagues, multiobjective RL for water systems</a> motivates comparing weighted objectives.</li>
     <li><a href="https://www.who.int/publications/i/item/9789240015241">WHO, Domestic Water Quantity, Service Level and Health</a> motivates separate tracking of basic household access.</li>
@@ -209,7 +218,7 @@ header .section-head { align-items:flex-start; }
 /* A terminal, one-decision environment. Each action is a complete allocation. */
 (function (root) {
   function environment(config) {
-    const {surface, groundwater, treatment, loss, groups, habitat} = config;
+    const {surface, groundwater, treatment, loss, groups, habitat, connectionCost = 0} = config;
     const available = surface + groundwater;
     const rows = groups.map(group => ({
       ...group,
@@ -224,7 +233,8 @@ header .section-head { align-items:flex-start; }
           loss: gross - gross * (1 - loss),
           surplus: Math.max(0, gross * (1 - loss) - delivered),
           penalty: (1 + group.weight) * deficit ** 2,
-          basicPenalty: 4 * basic ** 2
+          basicPenalty: 4 * basic ** 2,
+          overdraftPenalty: group.pumpingThreshold === undefined ? 0 : Math.max(0, gross - group.pumpingThreshold) ** 2 / 4
         };
       }
     }));
@@ -245,7 +255,7 @@ header .section-head { align-items:flex-start; }
     }
     const cost = (row, units) => {
       const result = row.value(units);
-      return result.penalty + result.basicPenalty;
+      return result.penalty + result.basicPenalty + (result.overdraftPenalty || 0);
     };
     function step(action) {
       const withdrawn = action.slice(0, groups.length).reduce((a, b) => a + b, 0);
@@ -255,7 +265,7 @@ header .section-head { align-items:flex-start; }
         throw new Error('Allocation violates the scenario constraints.');
       }
       const outcomes = rows.map((row, i) => ({...row, ...row.value(action[i])}));
-      return {action, outcomes, reward: -outcomes.reduce((sum, row) => sum + row.penalty + row.basicPenalty, 0),
+      return {action, outcomes, reward: -rows.reduce((sum, row, i) => sum + cost(row, action[i]), 0),
         withdrawn, unused: available - withdrawn - river, terminated: true};
     }
     function optimize() {
@@ -307,7 +317,11 @@ header .section-head { align-items:flex-start; }
     }
     const maxPenalty = rows.reduce((sum, row) => sum + cost(row, 0), 0);
     const penaltyPoints = penalty => maxPenalty ? 100 * penalty / maxPenalty : 0;
-    return {allocate, optimize, penaltyPoints, score: result => 100 - penaltyPoints(-result.reward)};
+    function wellPenalty(result) {
+      return connectionCost + penaltyPoints(result.outcomes.reduce((sum, row) => sum + (row.overdraftPenalty || 0), 0));
+    }
+    return {allocate, optimize, penaltyPoints, wellPenalty,
+      score: result => Math.max(0, 100 - connectionCost - penaltyPoints(-result.reward))};
   }
   root.WaterAllocation = {environment};
 })(globalThis);
@@ -320,12 +334,14 @@ const core = [['Households','🏠',44,20,52], ['Farms','🌱',24,0,33], ['Busine
 const profiles = {
   coast: [['Residents and housing advocates',[5,2,2,5]], ['Growers and nurseries',[3,5,2,3]],
     ['Local businesses',[3,2,5,3]], ['City and county services',[5,2,4,5]]],
-  river: [['Household representatives',[5,2,2,3]], ['Irrigators',[3,5,2,2]],
+  river: [['Household representatives',[5,2,2,3]], ['Farmers',[3,5,2,2]],
     ['Businesses and employers',[3,2,5,2]], ['Fisheries and habitat advocates',[3,2,2,5]]]
 };
 const river = () => id('location').value === 'river';
 const people = () => profiles[river() ? 'river' : 'coast'];
 const hasWell = () => !river() && id('housing').checked && id('well').checked;
+const connectionBudget = () => hasWell() ? 6 : 0;
+const sliderBudget = () => 12 - connectionBudget();
 const destinations = () => [...core, ...(river() ? [['River habitat','🐟',25,0,0]] :
   id('housing').checked ? [['Farmworker housing','🏡',8,5,hasWell() ? 12 : 0]] : [])];
 const format = (number, decimals = 1) => number.toFixed(decimals);
@@ -338,8 +354,8 @@ function reset() {
   id('results').hidden = true;
 }
 function updateBudget(message = '') {
-  const left = 12 - priorities.reduce((sum, points) => sum + points, 0);
-  id('budget').textContent = left + ' of 12 priority points remaining.' + (message ? ' ' + message : '');
+  const left = sliderBudget() - priorities.reduce((sum, points) => sum + points, 0);
+  id('budget').textContent = left + ' of 12 priority points remaining.' + (hasWell() ? ' 6 are reserved for the well connection.' : '') + (message ? ' ' + message : '');
   priorities.forEach((points, i) => {
     id('priority-' + i).value = points;
     id('points-' + i).textContent = points;
@@ -371,15 +387,23 @@ function scenarios(seed) {
   const weights = priorities.map((points, i) => .65 * points +
     .35 * stakeholders.reduce((sum, [,ratings]) => sum + ratings[i], 0) / stakeholders.length);
   const vary = (amount, margin) => amount + Math.floor(random() * (2 * margin + 1)) - margin;
-  return () => environment({
-    surface: vary(basin ? 55 : 45, 8), groundwater: vary(groundwater, 3),
+  const connected = hasWell();
+  return () => {
+    const surface = vary(basin ? 55 : 45, 8);
+    const supply = vary(groundwater, 3);
+    return environment({
+    surface, groundwater: supply, connectionCost: connected ? 10 : 0,
     treatment: basin ? 68 : 62, loss: .05,
     groups: rows.slice(0, basin ? -1 : rows.length).map(([name,, target, basic, capacity], i) => {
       const demand = vary(basin && i === 1 ? 28 : target, 3);
-      return {name, demand, basic: Math.min(basic, demand), minimum:0, capacity, weight:weights[i]};
+      return {name, demand, basic: Math.min(basic, demand), minimum:0,
+        capacity: connected && i === 3 ? Math.min(capacity, supply) : capacity,
+        pumpingThreshold: connected && i === 3 ? Math.floor(groundwater / 3) : undefined,
+        weight:weights[i]};
     }),
     habitat: basin ? {minimum:12, target:vary(25,3), weight:1 + weights[3]} : null
-  });
+    });
+  };
 }
 function createAgent() {
   const random = randomStream(158);
@@ -436,9 +460,18 @@ function test() {
     metric('Best possible score',format(exact)+' / 100') + metric('Points from best',format(Math.max(0,exact-learned))+' points');
   const basic = trials.filter(trial => trial.learned.outcomes.some(row => row.basicPenalty > 0)).length;
   id('explanation').textContent = `The agent lost ${format(100-learned)} points on average to weighted shortfalls. A score of 100 means every target was met. Basic household needs fell short in ${basic} of 100 tests.`;
+  if (hasWell()) {
+    const well = average(trial => trial.env.wellPenalty(trial.learned));
+    const shortages = average(trial => trial.env.penaltyPoints(-trial.learned.reward) - trial.env.wellPenalty(trial.learned) + 10);
+    id('explanation').textContent = `Average deductions across 100 tests were ${format(shortages)} points for weighted shortfalls, 10 for connection costs, and ${format(well - 10)} for pumping above the simulated overdraft threshold. Basic household needs fell short in ${basic} tests.`;
+  }
   showSnapshot(trials[0]);
+  if (hasWell()) {
+    const {env, learned: snapshot} = trials[0];
+    id('alerts').insertAdjacentHTML('beforeend', `<p><strong>Well penalties</strong> · 10 points for the connection and ${format(env.wellPenalty(snapshot) - 10, 2)} points for overdraft risk in this scenario.</p>`);
+  }
   id('profiles').innerHTML = people().map(([name, ratings]) => {
-    const score = average(({learned:result}) => {
+    const score = average(({env, learned:result}) => {
       let total = 0, met = 0;
       result.outcomes.forEach((row, i) => {
         if (!row.demand) return;
@@ -446,7 +479,8 @@ function test() {
         total += weight;
         met += weight * Math.min(1, row.delivered / row.demand);
       });
-      return total ? 100 * met / total : 100;
+      const demandScore = total ? 100 * met / total : 100;
+      return Math.max(0, demandScore - env.wellPenalty(result));
     });
     return `<article><div class="stakeholder-name"><h3>${name}</h3><strong>${format(score,0)}%</strong></div>
       <meter min="0" max="100" value="${score}" aria-label="${name} satisfaction"></meter></article>`;
@@ -462,12 +496,21 @@ id('housing').addEventListener('change', () => {
   if (!id('housing').checked) id('well').checked = false;
   setup();
 });
-id('well').addEventListener('change', reset);
+id('well').addEventListener('change', () => {
+  let excess = priorities.reduce((sum, points) => sum + points, 0) - sliderBudget();
+  const adjusted = excess > 0;
+  while (excess > 0) {
+    priorities[priorities.indexOf(Math.max(...priorities))]--;
+    excess--;
+  }
+  updateBudget(adjusted ? 'Priorities were reduced to fit the connection cost.' : '');
+  reset();
+});
 id('groundwater').addEventListener('change', reset);
 id('priorities').addEventListener('input', event => {
   const i = Number(event.target.id.split('-')[1]);
   const requested = Number(event.target.value);
-  const available = 12 - priorities.reduce((sum, points, index) => sum + (index === i ? 0 : points), 0);
+  const available = sliderBudget() - priorities.reduce((sum, points, index) => sum + (index === i ? 0 : points), 0);
   const previous = priorities[i];
   priorities[i] = Math.min(requested, available);
   updateBudget(requested > available ? 'Lower another priority to free up points.' : '');
