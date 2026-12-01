@@ -196,7 +196,7 @@ header .section-head { align-items:flex-start; }
   <p>Each episode represents one simulated day. A unit is one megaliter, or one million liters. Half Moon Bay and the Columbia River Basin both serve households, farms, and businesses. Columbia also has a required minimum river flow and a separate habitat target. Half Moon Bay can add farmworker housing. Dry, Normal, and Wet change the available groundwater distribution. Surface water and demand also vary across episodes, and the model applies treatment limits, delivery limits, and 5% delivery losses.</p>
   <p>Each destination slider runs from 0 to 5. The total budget is 12 priority points in either location. The shortage weights blend 65% agency slider priorities and 35% average stakeholder preferences. Higher weights make shortages cost more.</p>
   <h3>Learning and evaluation</h3>
-  <p>The one-step reinforcement learning agent tries 200 candidate allocation rules. It updates each rule’s estimated reward from observed scores and continues to explore in batches of 5,000 episodes. Reset training clears the learned estimates. Testing evaluates the selected rule on 100 separately generated scenarios without updating it.</p>
+  <p>The one-step reinforcement learning agent tries 200 candidate allocation rules. It updates each rule’s estimated reward from observed scores and continues to explore in batches of 5,000 episodes. Reset training clears the learned estimates and unchecks both farmworker housing options. If housing was included, the priority sliders return to the defaults for the selected location. Testing evaluates the selected rule on 100 separately generated scenarios without updating it.</p>
   <p>The score starts at 100, subtracts penalties, and has a floor of zero. A destination’s shortage penalty rises with the square of the share of demand left unmet. Basic household needs have an additional shortage penalty. The Best possible score averages the highest feasible score in each of the same 100 tests. Points from best is the difference between the two averages. The allocation bars and itemized penalties show one test scenario.</p>
   <h3>Farmworker housing and well costs</h3>
   <p>The site receives no water with the connection off. Connecting it to a hypothetical usable well lets it draw from the existing simulated groundwater supply, subject to the site’s capacity. The connection reserves 6 of the 12 priority points, leaving 6 for the sliders, and deducts 10 points from the score even if no water is pumped. Pumping above the modeled limit adds a penalty that grows with the square of the excess. The limits are 1, 5, and 8 units per day under Dry, Normal, and Wet conditions, respectively. The thresholds and costs are illustrative assumptions for the lab.</p>
@@ -516,7 +516,13 @@ id('priorities').addEventListener('input', event => {
   updateBudget(requested > available ? 'Lower another priority to free up points.' : '');
   if (priorities[i] !== previous) reset();
 });
-id('reset').addEventListener('click', reset);
+id('reset').addEventListener('click', () => {
+  const includedHousing = id('housing').checked;
+  id('housing').checked = false;
+  id('well').checked = false;
+  if (includedHousing) setup();
+  else reset();
+});
 id('train').addEventListener('click', () => {
   if (!agent) agent = createAgent();
   const episodes = agent.train();
